@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>向合约充值代币</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        h1 { color: #f0b90b; text-align: center; margin-bottom: 30px; }
+        .info-box {
+            background: rgba(240, 185, 11, 0.1);
+            border: 1px solid rgba(240, 185, 11, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .info-box p { color: #f0b90b; font-size: 13px; margin-bottom: 5px; word-break: break-all; }
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        .btn-primary { background: linear-gradient(135deg, #f0b90b 0%, #d4a50a 100%); color: #000; }
+        .btn-success { background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%); color: #000; }
+        .btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; color: #aaa; margin-bottom: 8px; }
+        .input-group input {
+            width: 100%;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 18px;
+        }
+        .balance { color: #00ff88; font-size: 14px; margin-top: 8px; }
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 15px;
+            display: none;
+        }
+        .status.show { display: block; }
+        .status.success { background: rgba(0, 255, 136, 0.1); border: 1px solid rgba(0, 255, 136, 0.3); color: #00ff88; }
+        .status.error { background: rgba(255, 68, 68, 0.1); border: 1px solid rgba(255, 68, 68, 0.3); color: #ff4444; }
+        .status.loading { background: rgba(240, 185, 11, 0.1); border: 1px solid rgba(240, 185, 11, 0.3); color: #f0b90b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>向合约充值代币</h1>
+
+        <div class="info-box">
+            <p><strong>兑换合约地址:</strong></p>
+            <p>0xfc2e1B3320F1eE11dbB7d33DaDAbEDC6a64dcf2E</p>
+            <p style="margin-top: 10px;"><strong>合约当前代币余额:</strong> <span id="contractBalance">加载中...</span></p>
+        </div>
+
+        <button class="btn btn-primary" id="connectBtn" onclick="connectWallet()">连接 OKX 钱包</button>
+
+        <div class="input-group">
+            <label>充值代币数量</label>
+            <input type="number" id="amount" placeholder="输入数量">
+            <div class="balance">你的代币余额: <span id="myBalance">0</span></div>
+        </div>
+
+        <button class="btn btn-success" id="depositBtn" onclick="deposit()" disabled>充值到合约</button>
+
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        const CONFIG = {
+            EXCHANGE_CONTRACT: '0xfc2e1B3320F1eE11dbB7d33DaDAbEDC6a64dcf2E',
+            TOKEN_ADDRESS: '0x4a0ad8f5083eb382bb4a4a334f1774955adce758',
+            CHAIN_ID: 56
+        };
+
+        const ERC20_ABI = [
+            "function balanceOf(address) view returns (uint256)",
+            "function transfer(address to, uint256 amount) returns (bool)",
+            "function decimals() view returns (uint8)"
+        ];
+
+        let provider, signer, userAddress;
+
+        async function connectWallet() {
+            try {
+                const walletProvider = window.okxwallet || window.ethereum;
+                if (!walletProvider) {
+                    showStatus('请安装 OKX 钱包', 'error');
+                    return;
+                }
+
+                provider = new ethers.BrowserProvider(walletProvider);
+                await provider.send("eth_requestAccounts", []);
+
+                const network = await provider.getNetwork();
+                if (Number(network.chainId) !== CONFIG.CHAIN_ID) {
+                    await walletProvider.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: '0x38' }]
+                    });
+                    provider = new ethers.BrowserProvider(walletProvider);
+                }
+
+                signer = await provider.getSigner();
+                userAddress = await signer.getAddress();
+
+                document.getElementById('connectBtn').textContent = '已连接: ' + userAddress.slice(0,6) + '...' + userAddress.slice(-4);
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('depositBtn').disabled = false;
+
+                await updateBalances();
+            } catch (e) {
+                showStatus('连接失败: ' + e.message, 'error');
+            }
+        }
+
+        async function updateBalances() {
+            const token = new ethers.Contract(CONFIG.TOKEN_ADDRESS, ERC20_ABI, provider);
+
+            const myBal = await token.balanceOf(userAddress);
+            const contractBal = await token.balanceOf(CONFIG.EXCHANGE_CONTRACT);
+
+            document.getElementById('myBalance').textContent = ethers.formatUnits(myBal, 18);
+            document.getElementById('contractBalance').textContent = ethers.formatUnits(contractBal, 18);
+        }
+
+        async function deposit() {
+            const amount = document.getElementById('amount').value;
+            if (!amount || parseFloat(amount) <= 0) {
+                showStatus('请输入有效数量', 'error');
+                return;
+            }
+
+            try {
+                showStatus('转账中...', 'loading');
+
+                const token = new ethers.Contract(CONFIG.TOKEN_ADDRESS, ERC20_ABI, signer);
+                const tx = await token.transfer(CONFIG.EXCHANGE_CONTRACT, ethers.parseUnits(amount, 18));
+                await tx.wait();
+
+                showStatus('充值成功!', 'success');
+                await updateBalances();
+                document.getElementById('amount').value = '';
+            } catch (e) {
+                showStatus('充值失败: ' + e.message, 'error');
+            }
+        }
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('status');
+            el.textContent = msg;
+            el.className = 'status show ' + type;
+        }
+
+        // 页面加载时获取合约余额
+        (async () => {
+            try {
+                const rpcProvider = new ethers.JsonRpcProvider('https://bsc-dataseed.binance.org/');
+                const token = new ethers.Contract(CONFIG.TOKEN_ADDRESS, ERC20_ABI, rpcProvider);
+                const bal = await token.balanceOf(CONFIG.EXCHANGE_CONTRACT);
+                document.getElementById('contractBalance').textContent = ethers.formatUnits(bal, 18);
+            } catch (e) {
+                document.getElementById('contractBalance').textContent = '获取失败';
+            }
+        })();
+    </script>
+</body>
+</html>

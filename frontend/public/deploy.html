@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>部署兑换合约</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        h1 { color: #f0b90b; text-align: center; margin-bottom: 30px; }
+        .step {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .step h3 {
+            color: #f0b90b;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .step-num {
+            background: #f0b90b;
+            color: #000;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .step p { color: #aaa; font-size: 14px; line-height: 1.6; }
+        .btn {
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #f0b90b 0%, #d4a50a 100%);
+            color: #000;
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            color: #000;
+        }
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(240, 185, 11, 0.3);
+        }
+        .btn:disabled {
+            background: #333;
+            color: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .status {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+        .status.show { display: block; }
+        .status.success {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            color: #00ff88;
+        }
+        .status.error {
+            background: rgba(255, 68, 68, 0.1);
+            border: 1px solid rgba(255, 68, 68, 0.3);
+            color: #ff4444;
+        }
+        .status.loading {
+            background: rgba(240, 185, 11, 0.1);
+            border: 1px solid rgba(240, 185, 11, 0.3);
+            color: #f0b90b;
+        }
+        .result {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            display: none;
+        }
+        .result.show { display: block; }
+        .result h3 { color: #00ff88; margin-bottom: 15px; }
+        .result p { color: #fff; font-size: 14px; margin-bottom: 10px; word-break: break-all; }
+        .result .address {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 16px;
+            color: #00ff88;
+        }
+        .copy-btn {
+            background: #f0b90b;
+            color: #000;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-weight: 600;
+        }
+        .info-box {
+            background: rgba(240, 185, 11, 0.1);
+            border: 1px solid rgba(240, 185, 11, 0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .info-box p { color: #f0b90b; font-size: 13px; margin-bottom: 5px; }
+        .wallet-info {
+            color: #00ff88;
+            font-size: 14px;
+            margin-top: 10px;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>部署兑换合约</h1>
+
+        <div class="info-box">
+            <p><strong>合约配置:</strong></p>
+            <p>USDT: 0x55d398326f99059fF775485246999027B3197955</p>
+            <p>代币: 0x4a0ad8f5083eb382bb4a4a334f1774955adce758</p>
+            <p>收款: 0x888985591fcf29c3e4d15dfb822e3ce7b61dd013</p>
+            <p>比例: 0.01 USDT = 10,000 代币</p>
+        </div>
+
+        <div class="step">
+            <h3><span class="step-num">1</span> 连接钱包</h3>
+            <p>连接你的钱包，确保有少量 BNB 作为手续费</p>
+            <button class="btn btn-primary" id="connectBtn" onclick="connectWallet()">连接 OKX 钱包</button>
+            <div class="wallet-info" id="walletInfo"></div>
+        </div>
+
+        <div class="step">
+            <h3><span class="step-num">2</span> 部署合约</h3>
+            <p>点击按钮部署合约到 BNB 链主网，需要支付少量 BNB 手续费</p>
+            <button class="btn btn-success" id="deployBtn" onclick="deployContract()" disabled>部署合约</button>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="result" id="result">
+            <h3>部署成功!</h3>
+            <p>合约地址:</p>
+            <div class="address" id="contractAddress"></div>
+            <button class="copy-btn" onclick="copyAddress()">复制地址</button>
+            <p style="margin-top: 15px; color: #aaa;">请保存此地址，然后告诉我，我会帮你更新前端配置</p>
+        </div>
+    </div>
+
+    <script>
+        // 合约字节码 (编译后的合约)
+        const CONTRACT_BYTECODE = "0x608060405234801561001057600080fd5b506040516109bf3803806109bf83398101604081905261002f91610098565b600080546001600160a01b03199081163317909155600180546001600160a01b039586169083161790556002805493851693821693909317909255600380549190931691161790556100db565b80516001600160a01b038116811461009357600080fd5b919050565b6000806000606084860312156100ad57600080fd5b6100b68461007c565b92506100c46020850161007c565b91506100d26040850161007c565b90509250925092565b6108d5806100ea6000396000f3fe608060405234801561001057600080fd5b50600436106100a95760003560e01c806367ab5b8d1161007157806367ab5b8d146101265780638da5cb5b14610139578063a24bcf461461014c578063a25eb5d91461015f578063a98ad46c14610172578063f2fde38b1461018557600080fd5b806306b091f9146100ae57806313d0d8e7146100c357806314a8bd0d146100f3578063317d94531461010b5780635355655914610113575b600080fd5b6100c16100bc3660046107b7565b610198565b005b6003546100d6906001600160a01b031681565b6040516001600160a01b0390911681526020015b60405180910390f35b6100fd620f424081565b6040519081526020016100ea565b6100fd6102c7565b6100c16101213660046107e1565b610339565b6100c16101343660046107fa565b610625565b6000546100d6906001600160a01b031681565b6100fd61015a3660046107e1565b6106b9565b6002546100d6906001600160a01b031681565b6001546100d6906001600160a01b031681565b6100c16101933660046107fa565b6106ce565b6000546001600160a01b031633146101cb5760405162461bcd60e51b81526004016101c29061081c565b60405180910390fd5b60005460405163a9059cbb60e01b81526001600160a01b039182166004820152602481018390529083169063a9059cbb906044016020604051808303816000875af115801561021e573d6000803e3d6000fd5b505050506040513d601f19601f82011682018060405250810190610242919061083f565b6102805760405162461bcd60e51b815260206004820152600f60248201526e151c985b9cd9995c8819985a5b1959608a1b60448201526064016101c2565b816001600160a01b03167f6352c5382c4a4578e712449ca65e83cdb392d045dfcf1cad9615189db2da244b826040516102bb91815260200190565b60405180910390a25050565b6002546040516370a0823160e01b81523060048201526000916001600160a01b0316906370a0823190602401602060405180830381865afa158015610310573d6000803e3d6000fd5b505050506040513d601f19601f820116820180604052508101906103349190610861565b905090565b600081116103895760405162461bcd60e51b815260206004820152601d60248201527f416d6f756e74206d7573742062652067726561746572207468616e203000000060448201526064016101c2565b6000610398620f42408361087a565b6002546040516370a0823160e01b81523060048201529192506000916001600160a01b03909116906370a0823190602401602060405180830381865afa1580156103e6573d6000803e3d6000fd5b505050506040513d601f19601f8201168201806040525081019061040a9190610861565b90508181101561045c5760405162461bcd60e51b815260206004820152601f60248201527f496e73756666696369656e7420746f6b656e7320696e20636f6e74726163740060448201526064016101c2565b6001546003546040516323b872dd60e01b81523360048201526001600160a01b0391821660248201526044810186905260009291909116906323b872dd906064016020604051808303816000875af11580156104bc573d6000803e3d6000fd5b505050506040513d601f19601f820116820180604052508101906104e0919061083f565b9050806105265760405162461bcd60e51b81526020600482015260146024820152731554d115081d1c985b9cd9995c8819985a5b195960621b60448201526064016101c2565b60025460405163a9059cbb60e01b8152336004820152602481018590526000916001600160a01b03169063a9059cbb906044016020604051808303816000875af1158015610578573d6000803e3d6000fd5b505050506040513d601f19601f8201168201806040525081019061059c919061083f565b9050806105e35760405162461bcd60e51b8152602060048201526015602482015274151bdad95b881d1c985b9cd9995c8819985a5b1959605a1b60448201526064016101c2565b604080518681526020810186905233917f8fafebcaf9d154343dad25669bfa277f4fbacd7ac6b0c4fed522580e040a0f33910160405180910390a25050505050565b6000546001600160a01b0316331461064f5760405162461bcd60e51b81526004016101c29061081c565b6001600160a01b0381166106975760405162461bcd60e51b815260206004820152600f60248201526e496e76616c6964206164647265737360881b60448201526064016101c2565b600380546001600160a01b0319166001600160a01b0392909216919091179055565b60006106c8620f42408361087a565b92915050565b6000546001600160a01b031633146106f85760405162461bcd60e51b81526004016101c29061081c565b6001600160a01b0381166107405760405162461bcd60e51b815260206004820152600f60248201526e496e76616c6964206164647265737360881b60448201526064016101c2565b600080546040516001600160a01b03808516939216917f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e091a3600080546001600160a01b0319166001600160a01b0392909216919091179055565b80356001600160a01b03811681146107b257600080fd5b919050565b600080604083850312156107ca57600080fd5b6107d38361079b565b946020939093013593505050565b6000602082840312156107f357600080fd5b5035919050565b60006020828403121561080c57600080fd5b6108158261079b565b9392505050565b6020808252600990820152682737ba1037bbb732b960b91b604082015260600190565b60006020828403121561085157600080fd5b8151801515811461081557600080fd5b60006020828403121561087357600080fd5b5051919050565b80820281158282048414176106c857634e487b7160e01b600052601160045260246000fdfea2646970667358221220ccf52f0fe96839c90e82a7a622adbef8d22100b70a6e69a61befd802360986ae64736f6c63430008130033";
+
+        // 合约 ABI
+        const CONTRACT_ABI = [
+            "constructor(address _usdtToken, address _exchangeToken, address _usdtReceiver)"
+        ];
+
+        // 配置
+        const CONFIG = {
+            USDT_ADDRESS: '0x55d398326f99059fF775485246999027B3197955',
+            TOKEN_ADDRESS: '0x4a0ad8f5083eb382bb4a4a334f1774955adce758',
+            RECEIVER_ADDRESS: '0x888985591fcf29c3e4d15dfb822e3ce7b61dd013',
+            CHAIN_ID: 56
+        };
+
+        let provider = null;
+        let signer = null;
+        let deployedAddress = null;
+
+        async function connectWallet() {
+            try {
+                // 优先使用 OKX 钱包，其次 MetaMask
+                let walletProvider = window.okxwallet || window.ethereum;
+
+                if (!walletProvider) {
+                    showStatus('请安装 OKX 钱包或 MetaMask', 'error');
+                    return;
+                }
+
+                provider = new ethers.BrowserProvider(walletProvider);
+                await provider.send("eth_requestAccounts", []);
+
+                const network = await provider.getNetwork();
+                if (Number(network.chainId) !== CONFIG.CHAIN_ID) {
+                    await switchToBSC();
+                }
+
+                signer = await provider.getSigner();
+                const address = await signer.getAddress();
+                const balance = await provider.getBalance(address);
+
+                document.getElementById('connectBtn').textContent = '已连接';
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('walletInfo').innerHTML =
+                    `地址: ${address.slice(0,6)}...${address.slice(-4)}<br>` +
+                    `BNB: ${parseFloat(ethers.formatEther(balance)).toFixed(4)}`;
+                document.getElementById('deployBtn').disabled = false;
+
+                showStatus('钱包连接成功', 'success');
+                setTimeout(hideStatus, 2000);
+
+            } catch (error) {
+                showStatus('连接失败: ' + error.message, 'error');
+            }
+        }
+
+        async function switchToBSC() {
+            let walletProvider = window.okxwallet || window.ethereum;
+            try {
+                await walletProvider.request({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: '0x38' }]
+                });
+            } catch (e) {
+                if (e.code === 4902) {
+                    await walletProvider.request({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: '0x38',
+                            chainName: 'BNB Smart Chain',
+                            nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 },
+                            rpcUrls: ['https://bsc-dataseed.binance.org/'],
+                            blockExplorerUrls: ['https://bscscan.com']
+                        }]
+                    });
+                }
+            }
+        }
+
+        async function deployContract() {
+            try {
+                showStatus('正在部署合约，请在 MetaMask 中确认交易...', 'loading');
+
+                const factory = new ethers.ContractFactory(
+                    CONTRACT_ABI,
+                    CONTRACT_BYTECODE,
+                    signer
+                );
+
+                const contract = await factory.deploy(
+                    CONFIG.USDT_ADDRESS,
+                    CONFIG.TOKEN_ADDRESS,
+                    CONFIG.RECEIVER_ADDRESS
+                );
+
+                showStatus('交易已提交，等待确认...', 'loading');
+                await contract.waitForDeployment();
+
+                deployedAddress = await contract.getAddress();
+
+                document.getElementById('contractAddress').textContent = deployedAddress;
+                document.getElementById('result').classList.add('show');
+                document.getElementById('deployBtn').disabled = true;
+                document.getElementById('deployBtn').textContent = '已部署';
+
+                showStatus('合约部署成功!', 'success');
+
+            } catch (error) {
+                console.error(error);
+                let msg = error.message;
+                if (msg.includes('user rejected')) {
+                    msg = '用户取消了交易';
+                }
+                showStatus('部署失败: ' + msg, 'error');
+            }
+        }
+
+        function copyAddress() {
+            navigator.clipboard.writeText(deployedAddress);
+            alert('地址已复制!');
+        }
+
+        function showStatus(msg, type) {
+            const el = document.getElementById('status');
+            el.textContent = msg;
+            el.className = 'status show ' + type;
+        }
+
+        function hideStatus() {
+            document.getElementById('status').className = 'status';
+        }
+    </script>
+</body>
+</html>
