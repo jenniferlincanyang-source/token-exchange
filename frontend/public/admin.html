@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - TokenExchangeV2</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.9.0/dist/ethers.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .header {
+            max-width: 1200px;
+            margin: 0 auto 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            color: #f0b90b;
+            font-size: 24px;
+        }
+
+        .wallet-btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #f0b90b 0%, #d4a50a 100%);
+            border: none;
+            border-radius: 8px;
+            color: #000;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .wallet-btn:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card h2 {
+            color: #f0b90b;
+            font-size: 18px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .stat-item label {
+            display: block;
+            color: #888;
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .stat-item .value {
+            color: #00ff88;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .stat-item.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #aaa;
+            font-size: 13px;
+            margin-bottom: 6px;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .form-group input:focus {
+            border-color: #f0b90b;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f0b90b 0%, #d4a50a 100%);
+            color: #000;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #00ff88 0%, #00cc6a 100%);
+            color: #000;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff4444 0%, #cc3333 100%);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .status-badge.active {
+            background: rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+        }
+
+        .status-badge.paused {
+            background: rgba(255, 68, 68, 0.2);
+            color: #ff4444;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            border-radius: 10px;
+            font-size: 14px;
+            z-index: 1000;
+            display: none;
+        }
+
+        .toast.success {
+            display: block;
+            background: rgba(0, 255, 136, 0.9);
+            color: #000;
+        }
+
+        .toast.error {
+            display: block;
+            background: rgba(255, 68, 68, 0.9);
+            color: #fff;
+        }
+
+        .toast.loading {
+            display: block;
+            background: rgba(240, 185, 11, 0.9);
+            color: #000;
+        }
+
+        .module-placeholder {
+            background: rgba(255, 255, 255, 0.02);
+            border: 2px dashed rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            color: #666;
+        }
+
+        .module-placeholder p {
+            margin-bottom: 10px;
+        }
+
+        .back-link {
+            color: #888;
+            text-decoration: none;
+            font-size: 14px;
+        }
+
+        .back-link:hover {
+            color: #f0b90b;
+        }
+
+        /* 扩展模块容器 */
+        #extensionModules {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <a href="index.html" class="back-link">← 返回兑换页面</a>
+            <h1>管理后台</h1>
+        </div>
+        <button class="wallet-btn" id="connectBtn" onclick="connectWallet()">连接钱包</button>
+    </div>
+
+    <div class="container">
+        <!-- 状态概览 -->
+        <div class="card">
+            <h2>状态概览</h2>
+            <div class="stat-grid">
+                <div class="stat-item">
+                    <label>合约状态</label>
+                    <span class="status-badge" id="contractStatus">--</span>
+                </div>
+                <div class="stat-item">
+                    <label>当前兑换比例</label>
+                    <div class="value" id="currentRate">--</div>
+                </div>
+                <div class="stat-item">
+                    <label>合约代币余额</label>
+                    <div class="value" id="contractBalance">--</div>
+                </div>
+                <div class="stat-item">
+                    <label>总兑换次数</label>
+                    <div class="value" id="exchangeCount">--</div>
+                </div>
+                <div class="stat-item full">
+                    <label>总兑换代币量</label>
+                    <div class="value" id="totalExchanged">--</div>
+                </div>
+            </div>
+            <button class="btn btn-secondary" onclick="refreshStatus()" style="margin-top: 15px;">刷新状态</button>
+        </div>
+
+        <!-- 暂停控制 -->
+        <div class="card">
+            <h2>兑换控制</h2>
+            <p style="color: #888; font-size: 13px; margin-bottom: 15px;">暂停后用户将无法进行兑换操作</p>
+            <div class="btn-group">
+                <button class="btn btn-danger" id="pauseBtn" onclick="pauseContract()">暂停兑换</button>
+                <button class="btn btn-success" id="unpauseBtn" onclick="unpauseContract()">恢复兑换</button>
+            </div>
+        </div>
+
+        <!-- 代币管理 -->
+        <div class="card">
+            <h2>代币管理</h2>
+            <div class="form-group">
+                <label>操作类型</label>
+                <select id="tokenAction" onchange="toggleTokenForm()">
+                    <option value="withdraw">提取代币</option>
+                    <option value="withdrawAll">提取全部代币</option>
+                </select>
+            </div>
+            <div class="form-group" id="tokenAmountGroup">
+                <label>数量</label>
+                <input type="number" id="tokenAmount" placeholder="输入代币数量">
+            </div>
+            <button class="btn btn-primary" onclick="handleTokenAction()">执行</button>
+        </div>
+
+        <!-- 兑换比例 -->
+        <div class="card">
+            <h2>兑换比例设置</h2>
+            <div class="form-group">
+                <label>新兑换比例 (1 USDT = ? 代币)</label>
+                <input type="number" id="newRate" placeholder="例如: 1000000">
+            </div>
+            <button class="btn btn-primary" onclick="setExchangeRate()">更新比例</button>
+        </div>
+
+        <!-- 限额设置 -->
+        <div class="card">
+            <h2>限额设置</h2>
+            <div class="form-group">
+                <label>最小兑换额 (USDT)</label>
+                <input type="number" id="minAmount" placeholder="0.01">
+            </div>
+            <div class="form-group">
+                <label>最大兑换额 (USDT)</label>
+                <input type="number" id="maxAmount" placeholder="10000">
+            </div>
+            <div class="form-group">
+                <label>每人每日限额 (USDT)</label>
+                <input type="number" id="dailyLimit" placeholder="1000">
+            </div>
+            <div class="form-group">
+                <label>每人总限额 (USDT)</label>
+                <input type="number" id="totalLimit" placeholder="10000">
+            </div>
+            <button class="btn btn-primary" onclick="setLimits()">更新限额</button>
+        </div>
+
+        <!-- 白名单/黑名单 -->
+        <div class="card">
+            <h2>白名单 / 黑名单</h2>
+            <div class="form-group">
+                <label>白名单模式</label>
+                <select id="whitelistEnabled">
+                    <option value="false">关闭</option>
+                    <option value="true">开启</option>
+                </select>
+            </div>
+            <button class="btn btn-secondary" onclick="setWhitelistMode()" style="margin-bottom: 15px;">更新白名单模式</button>
+
+            <div class="form-group">
+                <label>地址 (多个用逗号分隔)</label>
+                <input type="text" id="listAddresses" placeholder="0x..., 0x...">
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-success" onclick="updateList('whitelist', true)">加入白名单</button>
+                <button class="btn btn-danger" onclick="updateList('blacklist', true)">加入黑名单</button>
+            </div>
+        </div>
+
+        <!-- 邀请返佣 -->
+        <div class="card">
+            <h2>邀请返佣</h2>
+            <div class="form-group">
+                <label>返佣比例 (千分比，如 50 = 5%)</label>
+                <input type="number" id="referralRate" placeholder="0-200">
+            </div>
+            <button class="btn btn-primary" onclick="setReferralRate()">设置返佣比例</button>
+        </div>
+
+        <!-- 扩展模块占位 -->
+        <div id="extensionModules">
+            <!-- 这里可以动态添加新模块 -->
+        </div>
+
+        <!-- 添加模块入口 -->
+        <div class="card">
+            <h2>扩展功能</h2>
+            <div class="module-placeholder">
+                <p>可在此处扩展更多功能模块</p>
+                <p style="font-size: 12px;">编辑 admin.html 或调用 addModule() 添加</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // 合约配置
+        const CONFIG = {
+            EXCHANGE_CONTRACT: '0xa9D51c27cd087b4fae85F602537df789059CAEB7',
+            TOKEN_ADDRESS: '0x4a0ad8f5083eb382bb4a4a334f1774955adce758',
+            CHAIN_ID: 56
+        };
+
+        // 合约 ABI
+        const CONTRACT_ABI = [
+            // 查询
+            "function owner() view returns (address)",
+            "function paused() view returns (bool)",
+            "function exchangeRate() view returns (uint256)",
+            "function getCurrentRate() view returns (uint256)",
+            "function getContractTokenBalance() view returns (uint256)",
+            "function getExchangeStatus() view returns (bool isActive, bool isPaused, uint256 currentRate, uint256 contractBalance, uint256 totalExchanged, uint256 exchangeCount)",
+            "function whitelistEnabled() view returns (bool)",
+            "function referralRate() view returns (uint256)",
+            "function minExchangeAmount() view returns (uint256)",
+            "function maxExchangeAmount() view returns (uint256)",
+            "function dailyLimitPerUser() view returns (uint256)",
+            "function totalLimitPerUser() view returns (uint256)",
+            // 管理
+            "function pause()",
+            "function unpause()",
+            "function setExchangeRate(uint256 newRate)",
+            "function setLimits(uint256 _minAmount, uint256 _maxAmount, uint256 _dailyLimit, uint256 _totalLimit)",
+            "function setWhitelistEnabled(bool enabled)",
+            "function setWhitelist(address[] users, bool status)",
+            "function setBlacklist(address[] users, bool status)",
+            "function setReferralRate(uint256 _rate)",
+            "function withdrawTokens(address token, uint256 amount)",
+            "function withdrawAllTokens(address token)"
+        ];
+
+        let provider = null;
+        let signer = null;
+        let contract = null;
+        let userAddress = null;
+
+        // 连接钱包
+        async function connectWallet() {
+            try {
+                const walletProvider = window.okxwallet || window.ethereum;
+                if (!walletProvider) {
+                    showToast('请安装钱包', 'error');
+                    return;
+                }
+
+                provider = new ethers.BrowserProvider(walletProvider);
+                await provider.send("eth_requestAccounts", []);
+
+                const network = await provider.getNetwork();
+                if (Number(network.chainId) !== CONFIG.CHAIN_ID) {
+                    await walletProvider.request({
+                        method: 'wallet_switchEthereumChain',
+                        params: [{ chainId: '0x38' }]
+                    });
+                }
+
+                signer = await provider.getSigner();
+                userAddress = await signer.getAddress();
+                contract = new ethers.Contract(CONFIG.EXCHANGE_CONTRACT, CONTRACT_ABI, signer);
+
+                // 验证是否为 owner
+                const owner = await contract.owner();
+                if (owner.toLowerCase() !== userAddress.toLowerCase()) {
+                    showToast('当前钱包不是合约 Owner', 'error');
+                    return;
+                }
+
+                document.getElementById('connectBtn').textContent = userAddress.slice(0, 6) + '...' + userAddress.slice(-4);
+                document.getElementById('connectBtn').disabled = true;
+
+                showToast('连接成功', 'success');
+                await refreshStatus();
+
+            } catch (error) {
+                console.error(error);
+                showToast('连接失败: ' + error.message, 'error');
+            }
+        }
+
+        // 刷新状态
+        async function refreshStatus() {
+            if (!contract) return;
+
+            try {
+                const status = await contract.getExchangeStatus();
+
+                document.getElementById('contractStatus').textContent = status.isPaused ? '已暂停' : '运行中';
+                document.getElementById('contractStatus').className = 'status-badge ' + (status.isPaused ? 'paused' : 'active');
+                document.getElementById('currentRate').textContent = '1 USDT = ' + ethers.formatUnits(status.currentRate, 18) + ' 代币';
+                document.getElementById('contractBalance').textContent = parseFloat(ethers.formatUnits(status.contractBalance, 18)).toLocaleString();
+                document.getElementById('totalExchanged').textContent = parseFloat(ethers.formatUnits(status.totalExchanged, 18)).toLocaleString();
+                document.getElementById('exchangeCount').textContent = status.exchangeCount.toString();
+
+            } catch (error) {
+                console.error(error);
+                showToast('获取状态失败', 'error');
+            }
+        }
+
+        // 暂停
+        async function pauseContract() {
+            await sendTx(contract.pause(), '暂停');
+        }
+
+        // 恢复
+        async function unpauseContract() {
+            await sendTx(contract.unpause(), '恢复');
+        }
+
+        // 代币操作
+        function toggleTokenForm() {
+            const action = document.getElementById('tokenAction').value;
+            document.getElementById('tokenAmountGroup').style.display = action === 'withdrawAll' ? 'none' : 'block';
+        }
+
+        async function handleTokenAction() {
+            const action = document.getElementById('tokenAction').value;
+            if (action === 'withdrawAll') {
+                await sendTx(contract.withdrawAllTokens(CONFIG.TOKEN_ADDRESS), '提取全部代币');
+            } else {
+                const amount = document.getElementById('tokenAmount').value;
+                if (!amount) {
+                    showToast('请输入数量', 'error');
+                    return;
+                }
+                const amountWei = ethers.parseUnits(amount, 18);
+                await sendTx(contract.withdrawTokens(CONFIG.TOKEN_ADDRESS, amountWei), '提取代币');
+            }
+        }
+
+        // 设置兑换比例
+        async function setExchangeRate() {
+            const rate = document.getElementById('newRate').value;
+            if (!rate) {
+                showToast('请输入兑换比例', 'error');
+                return;
+            }
+            const rateWei = ethers.parseUnits(rate, 18);
+            await sendTx(contract.setExchangeRate(rateWei), '更新兑换比例');
+        }
+
+        // 设置限额
+        async function setLimits() {
+            const minAmount = ethers.parseUnits(document.getElementById('minAmount').value || '0.01', 18);
+            const maxAmount = ethers.parseUnits(document.getElementById('maxAmount').value || '10000', 18);
+            const dailyLimit = ethers.parseUnits(document.getElementById('dailyLimit').value || '1000', 18);
+            const totalLimit = ethers.parseUnits(document.getElementById('totalLimit').value || '10000', 18);
+
+            await sendTx(contract.setLimits(minAmount, maxAmount, dailyLimit, totalLimit), '更新限额');
+        }
+
+        // 白名单模式
+        async function setWhitelistMode() {
+            const enabled = document.getElementById('whitelistEnabled').value === 'true';
+            await sendTx(contract.setWhitelistEnabled(enabled), '更新白名单模式');
+        }
+
+        // 更新名单
+        async function updateList(type, status) {
+            const addresses = document.getElementById('listAddresses').value
+                .split(',')
+                .map(a => a.trim())
+                .filter(a => a.startsWith('0x'));
+
+            if (addresses.length === 0) {
+                showToast('请输入有效地址', 'error');
+                return;
+            }
+
+            if (type === 'whitelist') {
+                await sendTx(contract.setWhitelist(addresses, status), '更新白名单');
+            } else {
+                await sendTx(contract.setBlacklist(addresses, status), '更新黑名单');
+            }
+        }
+
+        // 设置返佣比例
+        async function setReferralRate() {
+            const rate = document.getElementById('referralRate').value;
+            if (!rate) {
+                showToast('请输入返佣比例', 'error');
+                return;
+            }
+            await sendTx(contract.setReferralRate(rate), '设置返佣比例');
+        }
+
+        // 发送交易
+        async function sendTx(txPromise, action) {
+            try {
+                showToast(action + '中...', 'loading');
+                const tx = await txPromise;
+                await tx.wait();
+                showToast(action + '成功', 'success');
+                await refreshStatus();
+            } catch (error) {
+                console.error(error);
+                showToast(action + '失败: ' + (error.reason || error.message), 'error');
+            }
+        }
+
+        // Toast 提示
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast ' + type;
+            if (type !== 'loading') {
+                setTimeout(() => toast.className = 'toast', 3000);
+            }
+        }
+
+        // ============ 扩展模块 API ============
+
+        /**
+         * 添加自定义模块
+         * @param {string} id - 模块唯一ID
+         * @param {string} title - 模块标题
+         * @param {string} content - 模块HTML内容
+         */
+        function addModule(id, title, content) {
+            const container = document.getElementById('extensionModules');
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.id = 'module-' + id;
+            card.innerHTML = `<h2>${title}</h2>${content}`;
+            container.appendChild(card);
+        }
+
+        /**
+         * 移除模块
+         * @param {string} id - 模块ID
+         */
+        function removeModule(id) {
+            const module = document.getElementById('module-' + id);
+            if (module) module.remove();
+        }
+
+        /**
+         * 获取合约实例 (供扩展模块使用)
+         */
+        function getContract() {
+            return contract;
+        }
+
+        /**
+         * 获取 signer (供扩展模块使用)
+         */
+        function getSigner() {
+            return signer;
+        }
+
+        // 监听账户变化
+        const walletProvider = window.okxwallet || window.ethereum;
+        if (walletProvider) {
+            walletProvider.on('accountsChanged', () => location.reload());
+            walletProvider.on('chainChanged', () => location.reload());
+        }
+    </script>
+</body>
+</html>

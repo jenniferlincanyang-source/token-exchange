@@ -1,1 +1,1 @@
-{"name":"token-exchange","version":"1.0.0","devDependencies":{"solc":"^0.8.19","vercel":"^50.9.1"}}
+{"name":"token-exchange","version":"1.0.0","devDependencies":{"solc":"^0.8.19","vercel":"^50.9.1"},"dependencies":{"dotenv":"^17.2.3","web3":"^4.16.0"}}

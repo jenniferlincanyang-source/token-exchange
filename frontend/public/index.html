@@ -310,7 +310,7 @@
     <script>
         // 合约地址配置
         const CONFIG = {
-            EXCHANGE_CONTRACT: '0xfc2e1B3320F1eE11dbB7d33DaDAbEDC6a64dcf2E',
+            EXCHANGE_CONTRACT: '0xa9D51c27cd087b4fae85F602537df789059CAEB7',
             USDT_ADDRESS: '0x55d398326f99059fF775485246999027B3197955',
             TOKEN_ADDRESS: '0x4a0ad8f5083eb382bb4a4a334f1774955adce758',
             CHAIN_ID: 56, // BSC Mainnet
@@ -319,11 +319,14 @@
             EXPLORER: 'https://bscscan.com'
         };
 
-        // 兑换合约 ABI
+        // 兑换合约 ABI (V2)
         const EXCHANGE_ABI = [
             "function exchange(uint256 usdtAmount) external",
-            "function calculateTokenAmount(uint256 usdtAmount) external pure returns (uint256)",
-            "function getContractTokenBalance() external view returns (uint256)"
+            "function exchange(uint256 usdtAmount, address _referrer) external",
+            "function calculateTokenAmount(uint256 usdtAmount) external view returns (uint256)",
+            "function getContractTokenBalance() external view returns (uint256)",
+            "function getCurrentRate() external view returns (uint256)",
+            "function getExchangeStatus() external view returns (bool isActive, bool isPaused, uint256 currentRate, uint256 contractBalance, uint256 totalExchanged, uint256 exchangeCount)"
         ];
 
         // ERC20 ABI
